@@ -20,15 +20,15 @@ openssl rand -hex 32
 
 ```bash
 # 停掉旧容器
-docker rm -f investment-quotes
+docker rm -f iq
 
-# 用新环境变量重新启动
+# 用新环境变量重新启动（数据卷指向 Lighthouse COS 挂载目录）
 docker run -d \
-  --name investment-quotes \
+  --name iq \
   --restart always \
-  -p 9090:3000 \
+  -p 3030:3000 \
   -e CRON_TOKEN=<TOKEN> \
-  -v /root/iq-data:/app/data \
+  -v /lhcos-data/investment-quotes/data:/app/data \
   investment-quotes:latest
 ```
 

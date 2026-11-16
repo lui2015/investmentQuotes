@@ -251,10 +251,14 @@ npm run dev
 |-------|------|
 | `next.config.ts` | 设置 `basePath` / `assetPrefix` 为 `/investmentQuotes`，静态资源与路由自动加前缀 |
 | `src/lib/basePath.ts` | 统一的前端路径拼接工具，避免硬编码 |
-| `Dockerfile` | Node 20-slim，构建阶段内置腾讯云 apt / npm 镜像，适配 ap-guangzhou 机房加速；运行时持久化 `data/` 目录 |
+| `Dockerfile` | Node 20-slim，构建阶段内置腾讯云 apt / npm 镜像，适配 ap-guangzhou 机房加速 |
+| 数据持久化 | 名言库、头像、导入备份全部在 `/app/data`，生产环境由 **Lighthouse COS** 挂载提供：`/lhcos-data/investment-quotes/data:/app/data`（见 `docker-compose.yml`） |
 | 反代 | Nginx 反向代理 `/investmentQuotes` → 容器 `:3000`，与主站共用 80 端口 |
-| 容器 | `docker run -d -p 9090:3000 -v /root/investmentQuotes_data:/app/data investment-quotes:vN` |
+| 容器 | 执行 `./scripts/deploy.sh`（先更新代码、构建镜像，再 `docker compose up -d`；脚本会强制校验 COS 已挂载） |
 | 生产地址 | `http://www.luliming.xyz/investmentQuotes` |
+
+> 部署前必须确认 COS 已挂载到 `/lhcos-data`。`deploy.sh` 会检查挂载点，未挂载时直接报错退出，避免数据写回本地磁盘。
+> 本地开发可用 `DATA_VOLUME=./data docker compose up -d` 覆盖默认数据卷。
 
 ---
 

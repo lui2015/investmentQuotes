@@ -1,0 +1,17 @@
+# 生产部署配置
+# 所有持久化数据（quotes.db、头像、导入备份）统一存放在 Lighthouse COS 挂载目录。
+# 部署前请确认 COS 已挂载：grep -q ' /lhcos-data ' /proc/mounts
+services:
+  app:
+    build: .
+    image: investment-quotes:latest
+    container_name: iq
+    ports:
+      - "3030:3000"
+    volumes:
+      # DATA_VOLUME 仅用于本地开发覆盖；生产默认必须指向 COS 挂载目录
+      - ${DATA_VOLUME:-/lhcos-data/investment-quotes/data}:/app/data
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Shanghai
+    restart: unless-stopped
