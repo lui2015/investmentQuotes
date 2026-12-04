@@ -192,16 +192,19 @@ export function ExportImageButton({ quote, interp }: Props) {
       await new Promise((r) => requestAnimationFrame(() => r(null)));
       await document.fonts.ready;
 
+      // 核心解读不再截断，海报按实际布局高度导出（最低保持 1080x1440）
+      // 不能用 scrollHeight：装饰光晕会溢出画布，导致多出 260px 空白
+      const exportHeight = Math.max(1440, posterRef.current.offsetHeight || 1440);
       const dataUrl = await toPng(posterRef.current, {
         cacheBust: true,
         pixelRatio: 2,
         // 浅色主题补白边，深色主题用最深处
         backgroundColor: livePalette.isLight ? livePalette.bgFrom : livePalette.bgDeep,
         width: 1080,
-        height: 1440,
+        height: exportHeight,
         style: {
           width: "1080px",
-          height: "1440px",
+          height: `${exportHeight}px`,
           left: "0",
           top: "0",
           transform: "none",
@@ -274,7 +277,7 @@ export function ExportImageButton({ quote, interp }: Props) {
         )}
       </button>
 
-      {/* 离屏海报（1080x1440，3:4） */}
+      {/* 离屏海报（最低 1080x1440，内容更长时自动增高） */}
       <div
         aria-hidden
         style={{
@@ -282,7 +285,8 @@ export function ExportImageButton({ quote, interp }: Props) {
           left: "-100000px",
           top: 0,
           width: "1080px",
-          height: "1440px",
+          height: "auto",
+          minHeight: "1440px",
           pointerEvents: "none",
           zIndex: -1,
         }}
@@ -315,9 +319,8 @@ const QuotePoster = forwardRef<
   const enLineClamp = en.length > 220 ? 3 : en.length > 120 ? 3 : 2;
   const enFontSize = en.length > 220 ? 26 : 30;
 
-  // 核心解读裁剪到 4 行（去掉 markdown 加粗标记 **）
+  // 核心解读完整展示（仅去掉 markdown 加粗标记 **，不截断行数）
   const coreText = (interp?.core || "").replace(/\*\*/g, "");
-  const coreLineClamp = coreText.length > 140 ? 4 : 3;
   const coreFontSize = coreText.length > 100 ? 26 : 28;
 
   return (
@@ -325,7 +328,8 @@ const QuotePoster = forwardRef<
       ref={ref}
       style={{
         width: "1080px",
-        height: "1440px",
+        height: "auto",
+        minHeight: "1440px",
         position: "relative",
         overflow: "hidden",
         fontFamily: P.fontFamily,
@@ -637,10 +641,7 @@ const QuotePoster = forwardRef<
               fontSize: `${coreFontSize}px`,
               lineHeight: 1.6,
               color: P.text,
-              display: "-webkit-box",
-              WebkitLineClamp: coreLineClamp,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
+              whiteSpace: "pre-wrap",
               wordBreak: "break-word",
             }}
           >
