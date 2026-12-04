@@ -18,7 +18,11 @@ if (!fs.existsSync('./data')) {
 }
 
 const db = new D('./data/quotes.db');
-db.pragma('journal_mode = WAL');
+// 生产 data 目录挂载 Lighthouse COS（COSFS/FUSE），WAL 的 -shm 无法扩容，
+// 统一使用 DELETE journal，避免 SQLITE_IOERR_SHMSIZE。
+db.pragma('journal_mode = DELETE');
+db.pragma('synchronous = NORMAL');
+db.pragma('busy_timeout = 5000');
 db.pragma('foreign_keys = ON');
 
 // Create tables if not exist

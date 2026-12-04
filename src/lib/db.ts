@@ -13,7 +13,11 @@ export function getDb(): Database.Database {
       fs.mkdirSync(DB_DIR, { recursive: true });
     }
     _db = new Database(DB_PATH);
-    _db.pragma("journal_mode = WAL");
+    // COSFS/FUSE 无法可靠扩展 WAL 的 -shm 文件（SQLITE_IOERR_SHMSIZE）。
+    // 生产 data 目录挂载在 Lighthouse COS，必须使用 rollback journal。
+    _db.pragma("journal_mode = DELETE");
+    _db.pragma("synchronous = NORMAL");
+    _db.pragma("busy_timeout = 5000");
     _db.pragma("foreign_keys = ON");
   }
   return _db;

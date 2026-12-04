@@ -402,7 +402,7 @@ function validate(obj) {
 
 // ── 数据库 ────────────────────────────────────────────────────────────────
 const db = new Database(DB_PATH);
-db.pragma("journal_mode = WAL");
+db.pragma("journal_mode = DELETE");
 db.pragma("foreign_keys = ON");
 db.pragma("busy_timeout = 15000");
 
