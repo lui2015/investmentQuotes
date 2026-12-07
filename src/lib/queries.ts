@@ -222,11 +222,8 @@ export function getMasterQuotes(masterId: string): Quote[] {
     ORDER BY q.is_featured DESC, q.favorite_count DESC
   `).all(masterId) as Quote[];
 
-  for (const row of rows) {
-    row.tags = getQuoteTags(row.id);
-  }
-
-  return rows;
+  // 与信息流一致：一次 IN 查询批量挂载标签，避免 COSFS 上逐条查询导致详情页阻塞。
+  return attachTags(rows);
 }
 
 export function getAllTags(): Tag[] {
