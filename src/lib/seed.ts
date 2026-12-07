@@ -276,12 +276,18 @@ const duanQuotes = [
   { id: "q-duan-6", content_cn: "平常心就是回到事物的本质去思考问题。", content_en: "An ordinary mind means going back to the essence of things when you think.", master_id: "m-duan", source: "段永平投资问答", source_year: null, is_featured: 0, tags: ["t-mindset", "t-market"] },
 ];
 
+let _seeded = false;
+
 export function seedData() {
+  if (_seeded) return;
   const db = initDb();
 
   // 名言数据已由 Excel 导入接管：跳过所有 seed / 自愈写入。
   // 否则「大师自愈」会用固定 id 重新插入种子名言，导致刚导入的数据被污染。
-  if (isImportedData()) return;
+  if (isImportedData()) {
+    _seeded = true;
+    return;
+  }
 
   // 头像自愈：保证关键大师头像在数据库里有值（idempotent，幂等）
   // 放在 masterCount 检查之前，确保生产库已有数据时也能修复 avatar_url
@@ -422,4 +428,5 @@ export function seedData() {
   });
 
   transaction();
+  _seeded = true;
 }

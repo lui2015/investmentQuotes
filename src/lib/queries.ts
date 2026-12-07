@@ -163,9 +163,11 @@ export function getAllMasters(): Master[] {
   ensureDb();
   const db = initDb();
   return db.prepare(`
-    SELECT m.*, (SELECT COUNT(*) FROM quotes q WHERE q.master_id = m.id) as quote_count
+    SELECT m.*, COUNT(q.id) AS quote_count
     FROM masters m
-    WHERE (SELECT COUNT(*) FROM quotes q WHERE q.master_id = m.id) > 0
+    JOIN quotes q ON q.master_id = m.id
+    GROUP BY m.id
+    HAVING COUNT(q.id) > 0
     ORDER BY m.category, m.name_cn
   `).all() as Master[];
 }

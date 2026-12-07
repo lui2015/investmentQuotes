@@ -6,6 +6,7 @@ const DB_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DB_DIR, "quotes.db");
 
 let _db: Database.Database | null = null;
+let _initialized = false;
 
 export function getDb(): Database.Database {
   if (!_db) {
@@ -41,6 +42,8 @@ export function isImportedData(): boolean {
 
 export function initDb() {
   const db = getDb();
+  // COSFS 上 DDL 检查极慢；表结构在同一进程内只会检查一次。
+  if (_initialized) return db;
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS masters (
@@ -208,5 +211,6 @@ export function initDb() {
       .catch((e) => console.error("[seed] 管理员账号初始化失败", e));
   }
 
+  _initialized = true;
   return db;
 }
