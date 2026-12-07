@@ -211,7 +211,7 @@ export function getMaster(id: string): Master | null {
   `).get(id) as Master) || null;
 }
 
-export function getMasterQuotes(masterId: string): Quote[] {
+export function getMasterQuotes(masterId: string, limit = 24, offset = 0): Quote[] {
   ensureDb();
   const db = initDb();
   const rows = db.prepare(`
@@ -220,7 +220,8 @@ export function getMasterQuotes(masterId: string): Quote[] {
     JOIN masters m ON q.master_id = m.id
     WHERE q.master_id = ?
     ORDER BY q.is_featured DESC, q.favorite_count DESC
-  `).all(masterId) as Quote[];
+    LIMIT ? OFFSET ?
+  `).all(masterId, limit, offset) as Quote[];
 
   // 与信息流一致：一次 IN 查询批量挂载标签，避免 COSFS 上逐条查询导致详情页阻塞。
   return attachTags(rows);
@@ -393,11 +394,7 @@ export function getRelatedQuotes(quoteId: string, limit = 4): Quote[] {
     LIMIT ?
   `).all(quoteId, quoteId, limit) as Quote[];
 
-  for (const row of rows) {
-    row.tags = getQuoteTags(row.id);
-  }
-
-  return rows;
+  return attachTags(rows);
 }
 
 export function getDailyHistory(days = 30): Array<{ display_date: string; quote: Quote }> {

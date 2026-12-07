@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getQuoteById, getQuoteInterpretation, getRelatedQuotes } from "@/lib/queries";
@@ -11,9 +12,12 @@ import type { Metadata } from "next";
 export const dynamic = "force-dynamic";
 type Params = Promise<{ id: string }>;
 
+// metadata 与页面都要读同一条名言；React cache 在同一请求内去重，避免 COSFS 重复查询。
+const getQuote = cache(async (id: string) => getQuoteById(id));
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  const quote = getQuoteById(id);
+  const quote = await getQuote(id);
   if (!quote) return { title: "未找到 — 投资名言" };
   return {
     title: `${quote.content_cn.substring(0, 30)}… — ${quote.master_name_cn} | 投资名言`,
@@ -23,7 +27,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function QuoteDetailPage({ params }: { params: Params }) {
   const { id } = await params;
-  const quote = getQuoteById(id);
+  const quote = await getQuote(id);
   if (!quote) notFound();
   const related = getRelatedQuotes(quote.id, 4);
   const interp = getQuoteInterpretation(quote.id);
