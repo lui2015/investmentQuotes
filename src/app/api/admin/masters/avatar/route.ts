@@ -4,6 +4,7 @@ import { getUserBySession, SESSION_COOKIE } from "@/lib/auth";
 import { initDb, getDb } from "@/lib/db";
 import {
   MAX_AVATAR_BYTES,
+  deleteAvatarObject,
   detectAvatarFormat,
   isSafeMasterId,
   saveAvatar,
@@ -15,7 +16,7 @@ export const runtime = "nodejs";
 /**
  * POST /api/admin/masters/avatar?masterId=xxx
  *   body: 图片二进制（png / jpg / webp / gif，≤ 2MB）
- *   仅管理员可调用；文件写入数据卷 data/avatars/，并更新 masters.avatar_url。
+ *   仅管理员可调用；文件优先写入 COS，失败时回退数据卷，并更新 masters.avatar_url。
  */
 export async function POST(request: NextRequest) {
   const cookieStore = await cookies();
@@ -34,8 +35,8 @@ export async function POST(request: NextRequest) {
 
   const db = initDb();
   const master = db
-    .prepare("SELECT id FROM masters WHERE id = ?")
-    .get(masterId);
+    .prepare("SELECT id, avatar_url FROM masters WHERE id = ?")
+    .get(masterId) as { id: string; avatar_url?: string | null } | undefined;
   if (!master) {
     return NextResponse.json({ error: "大师不存在" }, { status: 404 });
   }
@@ -69,6 +70,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const avatarUrl = saveAvatar(masterId, bytes, format);
+    if (avatarUrl.startsWith("https://") && avatarUrl !== master.avatar_url) {
+      deleteAvatarObject(master.avatar_url);
+    }
     db.prepare("UPDATE masters SET avatar_url = ? WHERE id = ?").run(
       avatarUrl,
       masterId,

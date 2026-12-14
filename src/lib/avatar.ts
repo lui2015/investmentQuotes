@@ -1,13 +1,49 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { execFileSync } from "child_process";
 
 /** 上传图片大小上限（字节）。 */
 export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
-/** 头像文件存放在数据卷内，容器重建后依然保留。 */
+/** 本地回退目录；COS 可用时新头像直接写入对象存储。 */
 export const AVATAR_DIR = path.join(process.cwd(), "data", "avatars");
 export const AVATAR_URL_PREFIX = "/api/avatars/";
+
+const COS_NODE = process.env.COS_NODE || process.execPath;
+const COS_HELPER =
+  process.env.COS_UPLOAD_HELPER || path.resolve(process.cwd(), "scripts", "cos_upload.cjs");
+const COS_ENV_FILE = process.env.COS_ENV_FILE || path.resolve(process.cwd(), "cos-credentials.env");
+const COS_ENV = fs.existsSync(COS_ENV_FILE)
+  ? { ...process.env, COS_ENV_FILE }
+  : process.env;
+
+function runCosHelper(args: string[], input?: Buffer): Record<string, unknown> | null {
+  if (process.env.COS_ENABLED === "false") return null;
+  try {
+    const out = execFileSync(COS_NODE, [COS_HELPER, ...args], {
+      input: input || Buffer.alloc(0),
+      encoding: "utf8",
+      timeout: 30000,
+      maxBuffer: 4 * 1024 * 1024,
+      env: COS_ENV,
+    });
+    const parsed = JSON.parse(out);
+    return parsed && parsed.ok ? parsed : null;
+  } catch (err) {
+    console.error("[cos] helper failed", err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
+
+function cosKeyFromUrl(value: string): string | null {
+  if (!/^https?:\/\//i.test(value)) return null;
+  try {
+    return decodeURIComponent(new URL(value).pathname.replace(/^\//, "")) || null;
+  } catch {
+    return null;
+  }
+}
 
 export interface AvatarFormat {
   ext: "png" | "jpg" | "webp" | "gif";
@@ -58,7 +94,7 @@ export function detectAvatarFormat(bytes: Uint8Array): AvatarFormat | null {
 
 /**
  * 保存头像并返回数据库里应存的 URL。
- * 文件名带一次性随机后缀，替换头像后 URL 随之变化，可安全使用强缓存。
+ * 优先写入 COS；失败时回退到本地数据卷。文件名带一次性随机后缀，替换头像后 URL 随之变化，可安全使用强缓存。
  */
 export function saveAvatar(
   masterId: string,
@@ -68,10 +104,14 @@ export function saveAvatar(
   if (!isSafeMasterId(masterId)) {
     throw new Error("非法的大师 ID");
   }
-  fs.mkdirSync(AVATAR_DIR, { recursive: true });
 
   const token = `${Date.now().toString(36)}${crypto.randomBytes(4).toString("hex")}`;
   const filename = `${masterId}-${token}.${format.ext}`;
+  const key = `investmentquotes/avatars/${filename}`;
+  const cos = runCosHelper([key], bytes);
+  if (cos?.url && typeof cos.url === "string") return cos.url;
+
+  fs.mkdirSync(AVATAR_DIR, { recursive: true });
   fs.writeFileSync(path.join(AVATAR_DIR, filename), bytes, { flag: "wx" });
 
   // 清理该大师之前的上传文件，避免数据卷里不断堆积旧图
@@ -87,6 +127,13 @@ export function saveAvatar(
   }
 
   return `${AVATAR_URL_PREFIX}${filename}`;
+}
+
+/** 删除 COS 上的旧头像；本地文件或无效 URL 会被忽略。 */
+export function deleteAvatarObject(url: string | null | undefined): void {
+  if (!url) return;
+  const key = cosKeyFromUrl(url);
+  if (key && process.env.COS_ENABLED !== "false") runCosHelper(["--delete", key]);
 }
 
 /** 读取已上传的头像；非法文件名或文件不存在时返回 null。 */
