@@ -11,6 +11,8 @@ services:
     volumes:
       # DATA_VOLUME 仅用于本地开发覆盖；生产默认必须指向 COS 挂载目录
       - ${DATA_VOLUME:-/lhcos-data/investment-quotes/data}:/app/data
+      # 大师头像直写 COS 所需的服务器本地凭据；镜像重建不会丢失
+      - ${COS_ENV_FILE:-/root/iq-cos-credentials.env}:/app/cos-credentials.env:ro
     environment:
       NODE_ENV: production
       TZ: Asia/Shanghai
